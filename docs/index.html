@@ -27,6 +27,9 @@ input{flex:1;min-width:0}
 ul{list-style:none;margin:0;padding:0}
 li{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
 li.top{outline:2px solid var(--ok)}
+#pieno{background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0;display:none}
+#pieno input{width:70px;flex:none;text-align:center;padding:4px 6px;display:inline-block}
+#pieno .r{margin-top:4px}
 .p{font-size:22px;font-weight:700;text-align:right}
 .n{font-weight:600}
 .s{color:var(--dim);font-size:13px}
@@ -48,13 +51,14 @@ a{color:var(--acc);text-decoration:none;font-size:14px}
   <input id="citta" list="comuni" placeholder="oppure scrivi una città" autocomplete="off">
   <datalist id="comuni"></datalist>
 </div>
+<div id="pieno"></div>
 <div id="info">Carico i dati…</div>
 <ul id="lista"></ul>
-<p class="s" style="text-align:center;margin-top:20px">versione 3 · 22/12/2026</p>
+<p class="s" style="text-align:center;margin-top:20px">versione 4 · 22/12/2026</p>
 <script>
 "use strict";
 let D = [], comuni = {}, estr = "";
-const st = {carb: "g", ordine: "p", raggio: 10, pos: null, nome: ""};
+const st = {carb: "g", ordine: "p", euro: 80, raggio: 10, pos: null, nome: ""};
 const $ = id => document.getElementById(id);
 const IDX = {id:0, band:1, com:2, prov:3, ind:4, lat:5, lon:6, g:7, b:10};
 
@@ -79,6 +83,7 @@ function disegna() {
   const lista = $("lista"), info = $("info");
   lista.textContent = "";
   if (!st.pos) { info.textContent = "Dati del " + estr + ". Scegli dove sei o scrivi una città."; return; }
+  $("pieno").style.display = "none";
   const out = [];
   for (const r of D) {
     const d = dist(st.pos[0], st.pos[1], r[IDX.lat], r[IDX.lon]);
@@ -90,6 +95,24 @@ function disegna() {
   const media = out.length ? out.reduce((s, o) => s + o.p.p, 0) / out.length : 0;
   const eur = v => v.toFixed(3).replace(".", ",");
   out.sort(st.ordine === "d" ? (x, y) => x.d - y.d || x.p.p - y.p.p : (x, y) => x.p.p - y.p.p || x.d - y.d);
+  if (out.length) {
+    const max = Math.max(...out.map(o => o.p.p)), box = $("pieno");
+    box.textContent = "";
+    const t = document.createElement("div");
+    t.append("Pieno da ");
+    const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "decimal"; inp.value = st.euro;
+    inp.addEventListener("change", () => { const v = parseFloat(inp.value.replace(",", ".")); if (v > 0) { st.euro = v; disegna(); } });
+    t.append(inp, " €:");
+    const l = v => (st.euro / v).toFixed(1).replace(".", ",") + " litri";
+    const r1 = document.createElement("div"); r1.className = "r";
+    r1.textContent = "Al più economico (" + eur(minimo) + "): " + l(minimo);
+    const r2 = document.createElement("div"); r2.className = "r";
+    r2.textContent = "Al più caro (" + eur(max) + "): " + l(max);
+    const r3 = document.createElement("div"); r3.className = "s r";
+    r3.textContent = "Differenza: " + ((st.euro / minimo) - (st.euro / max)).toFixed(1).replace(".", ",") + " litri, pari a " + (((st.euro / minimo) - (st.euro / max)) * minimo).toFixed(2).replace(".", ",") + " € di carburante";
+    box.append(t, r1, r2, r3);
+    box.style.display = "block";
+  }
   info.textContent = out.length ? (out.length + " distributori entro " + st.raggio + " km" + (st.nome ? " da " + st.nome : "") + " · media " + eur(media) + " (da " + eur(minimo) + " a " + eur(Math.max(...out.map(o => o.p.p))) + ") · dati del " + estr)
                                : "Nessun distributore entro " + st.raggio + " km: allarga il raggio.";
   out.slice(0, 40).forEach((o, i) => {
