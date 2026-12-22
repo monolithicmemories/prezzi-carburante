@@ -42,6 +42,7 @@ a{color:var(--acc);text-decoration:none;font-size:14px}
 <div class="riga">
   <div class="seg" id="tipo"><button data-v="t" class="on">Tutti</button><button data-v="s">Self</button><button data-v="v">Servito</button></div>
   <select id="raggio"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+  <select id="ordine"><option value="p">Ordina: prezzo</option><option value="d">Ordina: distanza</option></select>
 </div>
 <div class="riga">
   <button id="gps">📍 Dove sono</button>
@@ -53,7 +54,7 @@ a{color:var(--acc);text-decoration:none;font-size:14px}
 <script>
 "use strict";
 let D = [], comuni = {}, estr = "";
-const st = {carb: "g", tipo: "t", raggio: 10, pos: null, nome: ""};
+const st = {carb: "g", tipo: "t", ordine: "p", raggio: 10, pos: null, nome: ""};
 const $ = id => document.getElementById(id);
 const IDX = {id:0, band:1, com:2, prov:3, ind:4, lat:5, lon:6, g:7, b:10};
 
@@ -86,12 +87,13 @@ function disegna() {
     const p = prezzo(r);
     if (p) out.push({r, d, p});
   }
-  out.sort((x, y) => x.p.p - y.p.p || x.d - y.d);
+  const minimo = out.length ? Math.min(...out.map(o => o.p.p)) : 0;
+  out.sort(st.ordine === "d" ? (x, y) => x.d - y.d || x.p.p - y.p.p : (x, y) => x.p.p - y.p.p || x.d - y.d);
   info.textContent = out.length ? (out.length + " distributori entro " + st.raggio + " km" + (st.nome ? " da " + st.nome : "") + " · dati del " + estr)
                                : "Nessun distributore entro " + st.raggio + " km: allarga il raggio.";
   out.slice(0, 40).forEach((o, i) => {
     const r = o.r, li = document.createElement("li");
-    if (i === 0) li.className = "top";
+    if (o.p.p === minimo) li.className = "top";
     const data = r[IDX[st.carb] + 2], gg = data ? giorni(data) : null;
     const a = document.createElement("div");
     const n = document.createElement("div"); n.className = "n"; n.textContent = r[IDX.band] || "Distributore";
@@ -119,6 +121,7 @@ function imposta(btns, chiave) {
 }
 imposta("carb", "carb"); imposta("tipo", "tipo");
 $("raggio").addEventListener("change", e => { st.raggio = +e.target.value; disegna(); });
+$("ordine").addEventListener("change", e => { st.ordine = e.target.value; disegna(); });
 
 $("gps").addEventListener("click", () => {
   if (!navigator.geolocation) { $("info").textContent = "Posizione non disponibile su questo telefono."; return; }
