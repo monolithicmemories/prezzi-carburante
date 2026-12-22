@@ -1,5 +1,5 @@
 """Scarica i dati del Ministero (MIMIT) e scrive docs/dati.json. Solo libreria standard."""
-import json, sys, urllib.request
+import json, math, sys, urllib.request
 from pathlib import Path
 
 BASE = "https://www.mimit.gov.it/images/exportCSV/"
@@ -40,6 +40,21 @@ def main():
             continue
         impianti[c[0]] = {"bandiera": c[2].strip(), "comune": c[-4].strip(), "prov": c[-3].strip(),
                           "ind": c[-5].strip(), "lat": round(lat, 5), "lon": round(lon, 5)}
+
+    # Alcuni impianti hanno coordinate sbagliate: scarto quelli a più di 60 km dal centro del loro comune
+    per_comune = {}
+    for i, d in impianti.items():
+        per_comune.setdefault((d["comune"], d["prov"]), []).append(d)
+    scartati = 0
+    for gruppo in per_comune.values():
+        la = sorted(d["lat"] for d in gruppo)[len(gruppo) // 2]
+        lo = sorted(d["lon"] for d in gruppo)[len(gruppo) // 2]
+        for d in gruppo:
+            if math.hypot((d["lat"] - la) * 111, (d["lon"] - lo) * 80) > 60:
+                d["scarta"] = True
+                scartati += 1
+    impianti = {i: d for i, d in impianti.items() if not d.get("scarta")}
+    print("Impianti con coordinate incoerenti scartati:", scartati)
 
     # (id, carburante, self) -> (data, prezzo): tengo il più recente
     prezzi = {}

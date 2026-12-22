@@ -71,6 +71,7 @@ function prezzo(r) {
 function giorni(iso) {
   return Math.round((Date.now() - new Date(iso + "T12:00:00")) / 864e5);
 }
+function mediana(v) { v.sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m-1] + v[m]) / 2; }
 function maiusc(s) { return s.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase()); }
 
 function disegna() {
@@ -158,12 +159,12 @@ async function carica() {
   const acc = {};
   for (const r of D) {
     const k = r[IDX.com] + " (" + r[IDX.prov] + ")";
-    (acc[k] = acc[k] || {la: 0, lo: 0, n: 0, c: r[IDX.com]});
-    acc[k].la += r[IDX.lat]; acc[k].lo += r[IDX.lon]; acc[k].n++;
+    (acc[k] = acc[k] || {la: [], lo: [], c: r[IDX.com]});
+    acc[k].la.push(r[IDX.lat]); acc[k].lo.push(r[IDX.lon]);
   }
   const dl = $("comuni");
   Object.keys(acc).sort().forEach(k => {
-    const a = acc[k]; comuni[k.toUpperCase()] = [a.la / a.n, a.lo / a.n, a.c];
+    const a = acc[k]; comuni[k.toUpperCase()] = [mediana(a.la), mediana(a.lo), a.c];
     const o = document.createElement("option"); o.value = maiusc(k); dl.append(o);
   });
   disegna();
