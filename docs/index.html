@@ -88,8 +88,10 @@ function disegna() {
     if (p) out.push({r, d, p});
   }
   const minimo = out.length ? Math.min(...out.map(o => o.p.p)) : 0;
+  const media = out.length ? out.reduce((s, o) => s + o.p.p, 0) / out.length : 0;
+  const eur = v => v.toFixed(3).replace(".", ",");
   out.sort(st.ordine === "d" ? (x, y) => x.d - y.d || x.p.p - y.p.p : (x, y) => x.p.p - y.p.p || x.d - y.d);
-  info.textContent = out.length ? (out.length + " distributori entro " + st.raggio + " km" + (st.nome ? " da " + st.nome : "") + " · dati del " + estr)
+  info.textContent = out.length ? (out.length + " distributori entro " + st.raggio + " km" + (st.nome ? " da " + st.nome : "") + " · media " + eur(media) + " (da " + eur(minimo) + " a " + eur(Math.max(...out.map(o => o.p.p))) + ") · dati del " + estr)
                                : "Nessun distributore entro " + st.raggio + " km: allarga il raggio.";
   out.slice(0, 40).forEach((o, i) => {
     const r = o.r, li = document.createElement("li");
@@ -105,8 +107,11 @@ function disegna() {
     l.href = "https://maps.apple.com/?daddr=" + r[IDX.lat] + "," + r[IDX.lon];
     l.textContent = "Apri in Mappe";
     a.append(n, s1, s2, l);
-    const p = document.createElement("div"); p.className = "p"; p.textContent = o.p.p.toFixed(3).replace(".", ",");
-    li.append(a, p);
+    const p = document.createElement("div"); p.className = "p"; p.textContent = eur(o.p.p);
+    const dm = o.p.p - media, sm = document.createElement("div");
+    sm.className = "s"; sm.textContent = (Math.abs(dm) < 0.0005 ? "come la media" : (dm > 0 ? "+" : "−") + Math.abs(dm * 100).toFixed(1).replace(".", ",") + " cent vs media");
+    const col = document.createElement("div"); col.style.textAlign = "right"; col.append(p, sm);
+    li.append(a, col);
     lista.append(li);
   });
 }
