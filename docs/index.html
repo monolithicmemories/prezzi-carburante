@@ -49,14 +49,14 @@ a{color:var(--acc);text-decoration:none;font-size:14px}
   <input id="citta" list="comuni" placeholder="oppure scrivi una città" autocomplete="off">
   <datalist id="comuni"></datalist>
 </div>
-<div class="riga" id="pieno">Pieno da <input id="euro" type="number" inputmode="decimal" value="80" style="flex:none;width:80px;text-align:center"> €</div>
+<div class="riga" id="pieno">Pieno da <input id="euro" type="number" inputmode="decimal" value="80" style="flex:none;width:80px;text-align:center"> € · consumo <input id="cons" type="number" inputmode="decimal" value="12" style="flex:none;width:64px;text-align:center"> l/100 km</div>
 <div id="info">Carico i dati…</div>
 <ul id="lista"></ul>
-<p class="s" style="text-align:center;margin-top:20px">versione 5 · 22/12/2026</p>
+<p class="s" style="text-align:center;margin-top:20px">versione 6 · 22/12/2026</p>
 <script>
 "use strict";
 let D = [], comuni = {}, estr = "";
-const st = {carb: "g", ordine: "p", euro: 80, raggio: 10, pos: null, nome: ""};
+const st = {carb: "g", ordine: "p", euro: 80, cons: {g: 12, b: 6}, raggio: 10, pos: null, nome: ""};
 const $ = id => document.getElementById(id);
 const IDX = {id:0, band:1, com:2, prov:3, ind:4, lat:5, lon:6, g:7, b:10};
 
@@ -88,9 +88,19 @@ function disegna() {
     const p = prezzo(r);
     if (p) out.push({r, d, p});
   }
+  if (document.activeElement !== $("cons")) $("cons").value = st.cons[st.carb];
   const minimo = out.length ? Math.min(...out.map(o => o.p.p)) : 0;
   const media = out.length ? out.reduce((s, o) => s + o.p.p, 0) / out.length : 0;
   const eur = v => v.toFixed(3).replace(".", ",");
+  // Il più vicino è il riferimento: quanto si guadagna (o perde) andando altrove, tolto il carburante consumato per la strada in più
+  let rif = null;
+  for (const o of out) if (!rif || o.d < rif.d) rif = o;
+  const lRif = rif ? st.euro / rif.p.p : 0;
+  for (const o of out) {
+    const lit = st.euro / o.p.p;
+    const extra = Math.max(0, o.d - rif.d) * 1.3 * 2 * st.cons[st.carb] / 100;  // litri bruciati: andata e ritorno, strada = 1,3 volte la linea d'aria
+    o.lit = lit; o.netto = (lit - lRif - extra) * rif.p.p; o.rif = o === rif;
+  }
   out.sort(st.ordine === "d" ? (x, y) => x.d - y.d || x.p.p - y.p.p : (x, y) => x.p.p - y.p.p || x.d - y.d);
   info.textContent = out.length ? (out.length + " distributori entro " + st.raggio + " km" + (st.nome ? " da " + st.nome : "") + " · media " + eur(media) + " (da " + eur(minimo) + " a " + eur(Math.max(...out.map(o => o.p.p))) + ") · dati del " + estr)
                                : "Nessun distributore entro " + st.raggio + " km: allarga il raggio.";
@@ -110,7 +120,8 @@ function disegna() {
     a.append(n, s1, s2, l);
     const p = document.createElement("div"); p.className = "p"; p.textContent = eur(o.p.p);
     const dm = o.p.p - media, sm = document.createElement("div");
-    sm.className = "s"; sm.textContent = (st.euro / o.p.p).toFixed(1).replace(".", ",") + " litri · " + (Math.abs(dm) < 0.0005 ? "come la media" : (dm > 0 ? "+" : "−") + Math.abs(dm * 100).toFixed(1).replace(".", ",") + " cent vs media");
+    sm.className = "s"; sm.textContent = o.lit.toFixed(1).replace(".", ",") + " litri · " + (o.rif ? "il più vicino" : (o.netto >= 0 ? "+" : "−") + Math.abs(o.netto).toFixed(2).replace(".", ",") + " € netti");
+    if (!o.rif) sm.style.color = o.netto >= 0.5 ? "var(--ok)" : o.netto < 0 ? "var(--warn)" : "";
     const col = document.createElement("div"); col.style.textAlign = "right"; col.append(p, sm);
     li.append(a, col);
     lista.append(li);
@@ -127,6 +138,7 @@ function imposta(btns, chiave) {
 }
 imposta("carb", "carb"); imposta("ordine", "ordine");
 $("euro").addEventListener("change", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (v > 0) { st.euro = v; disegna(); } });
+$("cons").addEventListener("change", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (v > 0) { st.cons[st.carb] = v; disegna(); } });
 $("raggio").addEventListener("change", e => { st.raggio = +e.target.value; disegna(); });
 
 $("gps").addEventListener("click", () => {
