@@ -27,9 +27,7 @@ input{flex:1;min-width:0}
 ul{list-style:none;margin:0;padding:0}
 li{background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
 li.top{outline:2px solid var(--ok)}
-#pieno{background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0;display:none}
-#pieno input{width:70px;flex:none;text-align:center;padding:4px 6px;display:inline-block}
-#pieno .r{margin-top:4px}
+#pieno{align-items:center;color:var(--dim);font-size:14px}
 .p{font-size:22px;font-weight:700;text-align:right}
 .n{font-weight:600}
 .s{color:var(--dim);font-size:13px}
@@ -51,10 +49,10 @@ a{color:var(--acc);text-decoration:none;font-size:14px}
   <input id="citta" list="comuni" placeholder="oppure scrivi una città" autocomplete="off">
   <datalist id="comuni"></datalist>
 </div>
-<div id="pieno"></div>
+<div class="riga" id="pieno">Pieno da <input id="euro" type="number" inputmode="decimal" value="80" style="flex:none;width:80px;text-align:center"> €</div>
 <div id="info">Carico i dati…</div>
 <ul id="lista"></ul>
-<p class="s" style="text-align:center;margin-top:20px">versione 4 · 22/12/2026</p>
+<p class="s" style="text-align:center;margin-top:20px">versione 5 · 22/12/2026</p>
 <script>
 "use strict";
 let D = [], comuni = {}, estr = "";
@@ -83,7 +81,6 @@ function disegna() {
   const lista = $("lista"), info = $("info");
   lista.textContent = "";
   if (!st.pos) { info.textContent = "Dati del " + estr + ". Scegli dove sei o scrivi una città."; return; }
-  $("pieno").style.display = "none";
   const out = [];
   for (const r of D) {
     const d = dist(st.pos[0], st.pos[1], r[IDX.lat], r[IDX.lon]);
@@ -95,24 +92,6 @@ function disegna() {
   const media = out.length ? out.reduce((s, o) => s + o.p.p, 0) / out.length : 0;
   const eur = v => v.toFixed(3).replace(".", ",");
   out.sort(st.ordine === "d" ? (x, y) => x.d - y.d || x.p.p - y.p.p : (x, y) => x.p.p - y.p.p || x.d - y.d);
-  if (out.length) {
-    const max = Math.max(...out.map(o => o.p.p)), box = $("pieno");
-    box.textContent = "";
-    const t = document.createElement("div");
-    t.append("Pieno da ");
-    const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "decimal"; inp.value = st.euro;
-    inp.addEventListener("change", () => { const v = parseFloat(inp.value.replace(",", ".")); if (v > 0) { st.euro = v; disegna(); } });
-    t.append(inp, " €:");
-    const l = v => (st.euro / v).toFixed(1).replace(".", ",") + " litri";
-    const r1 = document.createElement("div"); r1.className = "r";
-    r1.textContent = "Al più economico (" + eur(minimo) + "): " + l(minimo);
-    const r2 = document.createElement("div"); r2.className = "r";
-    r2.textContent = "Al più caro (" + eur(max) + "): " + l(max);
-    const r3 = document.createElement("div"); r3.className = "s r";
-    r3.textContent = "Differenza: " + ((st.euro / minimo) - (st.euro / max)).toFixed(1).replace(".", ",") + " litri, pari a " + (((st.euro / minimo) - (st.euro / max)) * minimo).toFixed(2).replace(".", ",") + " € di carburante";
-    box.append(t, r1, r2, r3);
-    box.style.display = "block";
-  }
   info.textContent = out.length ? (out.length + " distributori entro " + st.raggio + " km" + (st.nome ? " da " + st.nome : "") + " · media " + eur(media) + " (da " + eur(minimo) + " a " + eur(Math.max(...out.map(o => o.p.p))) + ") · dati del " + estr)
                                : "Nessun distributore entro " + st.raggio + " km: allarga il raggio.";
   out.slice(0, 40).forEach((o, i) => {
@@ -131,7 +110,7 @@ function disegna() {
     a.append(n, s1, s2, l);
     const p = document.createElement("div"); p.className = "p"; p.textContent = eur(o.p.p);
     const dm = o.p.p - media, sm = document.createElement("div");
-    sm.className = "s"; sm.textContent = (Math.abs(dm) < 0.0005 ? "come la media" : (dm > 0 ? "+" : "−") + Math.abs(dm * 100).toFixed(1).replace(".", ",") + " cent vs media");
+    sm.className = "s"; sm.textContent = (st.euro / o.p.p).toFixed(1).replace(".", ",") + " litri · " + (Math.abs(dm) < 0.0005 ? "come la media" : (dm > 0 ? "+" : "−") + Math.abs(dm * 100).toFixed(1).replace(".", ",") + " cent vs media");
     const col = document.createElement("div"); col.style.textAlign = "right"; col.append(p, sm);
     li.append(a, col);
     lista.append(li);
@@ -147,6 +126,7 @@ function imposta(btns, chiave) {
   });
 }
 imposta("carb", "carb"); imposta("ordine", "ordine");
+$("euro").addEventListener("change", e => { const v = parseFloat(e.target.value.replace(",", ".")); if (v > 0) { st.euro = v; disegna(); } });
 $("raggio").addEventListener("change", e => { st.raggio = +e.target.value; disegna(); });
 
 $("gps").addEventListener("click", () => {
